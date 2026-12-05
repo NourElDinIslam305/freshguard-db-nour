@@ -71,3 +71,37 @@ LEFT JOIN (
     GROUP BY batch_id
 ) c ON c.batch_id = b.id
 ORDER BY b.id;
+
+
+-- 5. Human Review Rejection Rate by Batch
+WITH ranked_reviews AS (
+    SELECT
+        inspection_id,
+        decision,
+        ROW_NUMBER() OVER (
+            PARTITION BY inspection_id
+            ORDER BY reviewed_at DESC, id DESC
+        ) AS review_rank
+    FROM review_decisions
+),
+latest_reviews AS (
+    SELECT inspection_id, decision
+    FROM ranked_reviews
+    WHERE review_rank = 1
+)
+SELECT
+    b.id AS batch_id,
+    b.name AS batch_name,
+    COUNT(lr.inspection_id) AS reviewed_inspections,
+    SUM(CASE WHEN lr.decision = 'defective' THEN 1 ELSE 0 END)
+        AS rejected_inspections,
+    ROUND(
+        100.0 * SUM(CASE WHEN lr.decision = 'defective' THEN 1 ELSE 0 END)
+        / NULLIF(COUNT(lr.inspection_id), 0),
+        2
+    ) AS rejection_rate_percentage
+FROM batches b
+LEFT JOIN inspections i ON i.batch_id = b.id
+LEFT JOIN latest_reviews lr ON lr.inspection_id = i.id
+GROUP BY b.id, b.name
+ORDER BY b.id;

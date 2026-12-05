@@ -9,7 +9,11 @@ const TABLES = [
   'waste_records',
   'costs',
   'revenue',
-  'agent_logs'
+  'agent_logs',
+  'users',
+  'review_decisions',
+  'device_tokens',
+  'video_tasks'
 ];
 
 function mapInspection(row) {
@@ -38,7 +42,11 @@ function getHealth() {
       (SELECT COUNT(*) FROM waste_records) AS waste_records,
       (SELECT COUNT(*) FROM costs) AS costs,
       (SELECT COUNT(*) FROM revenue) AS revenue,
-      (SELECT COUNT(*) FROM agent_logs) AS agent_logs
+      (SELECT COUNT(*) FROM agent_logs) AS agent_logs,
+      (SELECT COUNT(*) FROM users) AS users,
+      (SELECT COUNT(*) FROM review_decisions) AS review_decisions,
+      (SELECT COUNT(*) FROM device_tokens) AS device_tokens,
+      (SELECT COUNT(*) FROM video_tasks) AS video_tasks
   `).get();
 }
 
@@ -178,7 +186,7 @@ function getInspection(id) {
   return mapInspection(db.prepare('SELECT * FROM inspections WHERE id = ?').get(id));
 }
 
-// Get the latest human review decision for an inspection
+// Get the latest human review decision for an inspection.
 function getLatestReviewDecision(inspectionId) {
   return db.prepare(`
     SELECT
@@ -191,6 +199,28 @@ function getLatestReviewDecision(inspectionId) {
     ORDER BY reviewed_at DESC, id DESC
     LIMIT 1
   `).get(inspectionId) || null;
+}
+
+// Get every inspection with its latest human review decision.
+function getInspectionsWithLatestReviewDecision({ limit = 100, offset = 0 } = {}) {
+  return mapInspections(db.prepare(`
+    SELECT
+      i.*,
+      rd.decision AS review_decision,
+      rd.reviewed_at,
+      rd.notes AS review_notes
+    FROM inspections i
+    LEFT JOIN review_decisions rd
+      ON rd.id = (
+        SELECT rd2.id
+        FROM review_decisions rd2
+        WHERE rd2.inspection_id = i.id
+        ORDER BY rd2.reviewed_at DESC, rd2.id DESC
+        LIMIT 1
+      )
+    ORDER BY i.captured_at DESC, i.id DESC
+    LIMIT ? OFFSET ?
+  `).all(limit, offset));
 }
 
 function getSummary({ from, to }) {
@@ -396,14 +426,44 @@ function closeDatabase() {
 }
 
 module.exports = {
-  getMissingTables, getHealth, getOpenBatch, createBatch, getBatchById,
-  insertInspection, insertInspectionBatch, getBatchInspectionStats,
-  hasRecentBatchAlert, createAlert, hasNeedsReviewAlert, getLatestInspections,
-  getAlerts, markAlertRead, getDefects, getNeedsReview,
-  getDefectsByType, getInspection, getLatestReviewDecision, getSummary,
-  getDailyProduction, getDailyWaste, getDailyCosts, getDailyRevenue,
-  getProductionTrend, getWasteTrend, getFinancialTrend, insertProduction,
-  insertWaste, insertCost, insertRevenue, getOverview, queryInspections,
-  queryStats, insertAgentLog, getAgentLogs, getTestDataCleanupInfo,
-  deleteTestData, closeDatabase
+  getMissingTables,
+  getHealth,
+  getOpenBatch,
+  createBatch,
+  getBatchById,
+  insertInspection,
+  insertInspectionBatch,
+  getBatchInspectionStats,
+  hasRecentBatchAlert,
+  createAlert,
+  hasNeedsReviewAlert,
+  getLatestInspections,
+  getAlerts,
+  markAlertRead,
+  getDefects,
+  getNeedsReview,
+  getDefectsByType,
+  getInspection,
+  getLatestReviewDecision,
+  getInspectionsWithLatestReviewDecision,
+  getSummary,
+  getDailyProduction,
+  getDailyWaste,
+  getDailyCosts,
+  getDailyRevenue,
+  getProductionTrend,
+  getWasteTrend,
+  getFinancialTrend,
+  insertProduction,
+  insertWaste,
+  insertCost,
+  insertRevenue,
+  getOverview,
+  queryInspections,
+  queryStats,
+  insertAgentLog,
+  getAgentLogs,
+  getTestDataCleanupInfo,
+  deleteTestData,
+  closeDatabase
 };

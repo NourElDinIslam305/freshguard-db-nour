@@ -204,7 +204,9 @@ const seed = db.transaction(() => {
     for (let i = 0; i < config.count; i++) {
       const status = statuses[i];
       const defective = status === 'defective';
-      const needsReview = defective && Math.random() < 0.5 ? 1 : 0;
+
+      // Randomly select around 50% of all inspections for human review.
+      const needsReview = Math.random() < 0.5 ? 1 : 0;
 
       const inspectionResult = insertInspection.run(
         batchId,
