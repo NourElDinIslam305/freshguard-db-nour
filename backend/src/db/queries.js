@@ -1,3 +1,4 @@
+
 const db = require('./connection');
 
 const TABLES = [
@@ -175,6 +176,21 @@ function getDefectsByType({ from, to }) {
 
 function getInspection(id) {
   return mapInspection(db.prepare('SELECT * FROM inspections WHERE id = ?').get(id));
+}
+
+// Get the latest human review decision for an inspection
+function getLatestReviewDecision(inspectionId) {
+  return db.prepare(`
+    SELECT
+      inspection_id,
+      decision,
+      reviewed_at,
+      notes
+    FROM review_decisions
+    WHERE inspection_id = ?
+    ORDER BY reviewed_at DESC, id DESC
+    LIMIT 1
+  `).get(inspectionId) || null;
 }
 
 function getSummary({ from, to }) {
@@ -384,7 +400,7 @@ module.exports = {
   insertInspection, insertInspectionBatch, getBatchInspectionStats,
   hasRecentBatchAlert, createAlert, hasNeedsReviewAlert, getLatestInspections,
   getAlerts, markAlertRead, getDefects, getNeedsReview,
-  getDefectsByType, getInspection, getSummary,
+  getDefectsByType, getInspection, getLatestReviewDecision, getSummary,
   getDailyProduction, getDailyWaste, getDailyCosts, getDailyRevenue,
   getProductionTrend, getWasteTrend, getFinancialTrend, insertProduction,
   insertWaste, insertCost, insertRevenue, getOverview, queryInspections,
